@@ -215,13 +215,14 @@ footer{max-width:1180px;margin:28px auto 0;padding:0 16px;color:#6d5a7a;font-siz
     <h1>Nido</h1>
     <p class="asub">Finanzas en pareja, quincena a quincena.</p>
     <form id="fLogin" hidden>
-      <label>Token de GitHub<input id="aToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…" required></label>
+      <label>Tu nombre<input id="aNombre" autocomplete="given-name" maxlength="30" placeholder="Así te verá tu pareja" required></label>
+      <label>Token de acceso<input id="aToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…" required></label>
       <div class="two">
         <label>Dueño del repositorio<input id="aOwner" autocapitalize="off" spellcheck="false" placeholder="tu-usuario" required></label>
         <label>Repositorio<input id="aRepo" autocapitalize="off" spellcheck="false" placeholder="nido-datos" required></label>
       </div>
       <button class="btn pri wide" id="aGo">Entrar</button>
-      <p class="anote">El token se guarda solo en este dispositivo y únicamente se envía a GitHub. ¿Cómo se crea? Mira LEEME-GITHUB.md, paso 4.</p>
+      <p class="anote">El token se guarda solo en este celular y únicamente se envía a GitHub.</p>
     </form>
     <p id="aMsg" class="amsg" role="status"></p>
   </div>
@@ -620,6 +621,7 @@ function lock(b){fields.forEach(k=>$("f-"+k).disabled=b);$("addExtra").disabled=
 const API="https://api.github.com",GHK="nido-gh",CK="nido-cache";
 let gh=null,me=null,shas={},base={},pending=new Set(),queued=new Set(),chain=Promise.resolve(),syncing=false;
 const myName=()=>me?.name||me?.login||"";
+const personId=()=>(me?.name||me?.login||"").trim().toLowerCase();
 const b64e=s=>btoa(unescape(encodeURIComponent(s)));
 const b64d=s=>decodeURIComponent(escape(atob(String(s).replace(/\s/g,""))));
 const fpath=kk=>`data/${kk.slice(2,6)}/${kk}.json`;
@@ -643,7 +645,7 @@ function loadCache(){
 /* guardar: se marca como pendiente y se envía 1,5 s después de dejar de escribir */
 function save(kk){
   const d=st.docs[kk];
-  d.by=me?.login||"";d.byName=myName();d.updated=Date.now();
+  d.by=personId();d.byName=myName();d.updated=Date.now();
   pending.add(kk);saveCache();renderWho();
   setStatus("Cambios por enviar","warn");
   clearTimeout(timers[kk]);
@@ -727,7 +729,7 @@ function refresh(){fillYears();location.hash==="#informe"?renderI():renderQ(fals
 function renderWho(){
   const d=cur(),el=$("who");
   if(!d.by||!d.updated){el.textContent="";return;}
-  const name=me&&d.by===me.login?"ti":(d.byName||d.by);
+  const name=me&&d.by===personId()?"ti":(d.byName||d.by);
   const t=new Date(d.updated).toLocaleString("es-CO",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});
   el.textContent=`Última edición por ${name} · ${t}`;
 }
@@ -775,8 +777,8 @@ $("aOwner").value=DATOS.owner&&!DATOS.owner.startsWith("TU-")?DATOS.owner:"";
 $("aRepo").value=DATOS.repo||"nido-datos";
 $("fLogin").addEventListener("submit",async e=>{
   e.preventDefault();
-  const token=$("aToken").value.trim(),owner=$("aOwner").value.trim(),repo=$("aRepo").value.trim();
-  if(!token||!owner||!repo){amsg("Completa el token, el dueño y el repositorio.");return;}
+  const token=$("aToken").value.trim(),owner=$("aOwner").value.trim(),repo=$("aRepo").value.trim(),nombre=$("aNombre").value.trim().slice(0,30);
+  if(!nombre||!token||!owner||!repo){amsg("Completa tu nombre, el token, el dueño y el repositorio.");return;}
   $("aGo").disabled=true;amsg("Conectando con GitHub…",true);
   gh={token,owner,repo,branch:"main"};
   try{
@@ -785,7 +787,7 @@ $("fLogin").addEventListener("submit",async e=>{
     if(r.permissions&&!r.permissions.push){amsg("Tu token puede leer pero no guardar. Dale permiso «Contents: Read and write».");gh=null;$("aGo").disabled=false;return;}
     gh.branch=r.default_branch||"main";
     let u=null;try{u=await api("/user");}catch{}
-    me={login:u?.login||"",name:u?.name||u?.login||""};
+    me={login:u?.login||"",name:nombre};
     localStorage.setItem(GHK,JSON.stringify({...gh,me}));
     $("aToken").value="";
     startApp();
